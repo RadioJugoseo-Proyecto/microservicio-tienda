@@ -54,7 +54,7 @@ public class CarritoService {
                 .filter(item -> item.getProducto().getId().equals(producto.getId()))
                 .findFirst();
 
-        int cantidadFinal = request.getCantidad()
+        long cantidadFinal = (long) request.getCantidad()
                 + existente.map(CarritoItem::getCantidad).orElse(0);
 
         if (cantidadFinal > producto.getStock()) {
@@ -65,7 +65,7 @@ public class CarritoService {
         }
 
         if (existente.isPresent()) {
-            existente.get().setCantidad(cantidadFinal);
+            existente.get().setCantidad((int) cantidadFinal);
         } else {
             CarritoItem nuevoItem = new CarritoItem();
             nuevoItem.setCarrito(carrito);
@@ -74,6 +74,7 @@ public class CarritoService {
             carrito.getItems().add(nuevoItem);
         }
 
+        carrito.marcarCambio();
         return CarritoResponse.desdeEntidad(
                 carritoRepository.save(carrito));
     }
@@ -112,6 +113,7 @@ public class CarritoService {
 
         item.setCantidad(request.getCantidad());
 
+        carrito.marcarCambio();
         return CarritoResponse.desdeEntidad(
                 carritoRepository.save(carrito));
     }
@@ -130,6 +132,7 @@ public class CarritoService {
                     "El producto no está en el carrito.");
         }
 
+        carrito.marcarCambio();
         return CarritoResponse.desdeEntidad(
                 carritoRepository.save(carrito));
     }
@@ -138,6 +141,7 @@ public class CarritoService {
     public void vaciar(Long usuarioId) {
         carritoRepository.findByUsuarioId(usuarioId).ifPresent(carrito -> {
             carrito.getItems().clear();
+            carrito.marcarCambio();
             carritoRepository.save(carrito);
         });
     }

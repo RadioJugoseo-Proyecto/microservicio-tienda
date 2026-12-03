@@ -3,6 +3,8 @@ package cl.radiojugoseo.tienda.service;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import cl.radiojugoseo.tienda.dto.PedidoResponse;
+import cl.radiojugoseo.tienda.dto.ConfirmarPedidoRequest;
 import cl.radiojugoseo.tienda.entity.Carrito;
 import cl.radiojugoseo.tienda.entity.CarritoItem;
 import cl.radiojugoseo.tienda.entity.EstadoPedido;
@@ -47,7 +50,7 @@ public class PedidoService {
     }
 
     @Transactional
-    public PedidoResponse confirmarDesdeCarrito(Long usuarioId) {
+    public PedidoResponse confirmarDesdeCarrito(Long usuarioId, ConfirmarPedidoRequest resumen) {
         Carrito carrito = carritoRepository.findByUsuarioId(usuarioId)
                 .orElseThrow(() -> new ReglaNegocioException(
                         "CARRITO_VACIO",
@@ -58,6 +61,8 @@ public class PedidoService {
                     "CARRITO_VACIO",
                     "El carrito está vacío.");
         }
+
+        comprobarResumen(carrito, resumen);
 
         Pedido pedido = new Pedido();
         pedido.setUsuarioId(usuarioId);
@@ -82,6 +87,11 @@ public class PedidoService {
                                 + " unidades disponibles de \"" + producto.getNombre() + "\".");
             }
 
+            long subtotal = (long) producto.getPrecio() * item.getCantidad();
+            if (subtotal > Integer.MAX_VALUE - (long) totalCalculado) {
+                throw new ReglaNegocioException("TOTAL_INVALIDO", "El total supera el límite permitido.");
+            }
+
             producto.setStock(producto.getStock() - item.getCantidad());
             productoRepository.save(producto);
 
@@ -92,7 +102,7 @@ public class PedidoService {
             detalle.setPrecioUnitario(producto.getPrecio());
             pedido.getDetalles().add(detalle);
 
-            totalCalculado += producto.getPrecio() * item.getCantidad();
+            totalCalculado += (int) subtotal;
         }
 
         pedido.setTotal(totalCalculado);
@@ -100,9 +110,37 @@ public class PedidoService {
         Pedido guardado = pedidoRepository.save(pedido);
 
         carrito.getItems().clear();
+        carrito.marcarCambio();
         carritoRepository.save(carrito);
 
         return PedidoResponse.desdeEntidad(guardado);
+    }
+
+    private void comprobarResumen(Carrito carrito, ConfirmarPedidoRequest resumen) {
+        if (resumen == null || resumen.articulos() == null ||
+                resumen.articulos().size() != carrito.getItems().size()) {
+            throw resumenCambiado();
+        }
+        Map<Long, ConfirmarPedidoRequest.Linea> porId = new HashMap<>();
+        for (ConfirmarPedidoRequest.Linea linea : resumen.articulos()) {
+            if (linea == null || linea.productoId() == null ||
+                    porId.putIfAbsent(linea.productoId(), linea) != null) {
+                throw resumenCambiado();
+            }
+        }
+        for (CarritoItem item : carrito.getItems()) {
+            Producto producto = item.getProducto();
+            ConfirmarPedidoRequest.Linea linea = porId.get(producto.getId());
+            if (linea == null || !item.getCantidad().equals(linea.cantidad()) ||
+                    !producto.getPrecio().equals(linea.precioUnitario())) {
+                throw resumenCambiado();
+            }
+        }
+    }
+
+    private ReglaNegocioException resumenCambiado() {
+        return new ReglaNegocioException("RESUMEN_CAMBIADO",
+                "El carrito o sus precios cambiaron. Revisa el resumen antes de confirmar.");
     }
 
     @Transactional(readOnly = true)
@@ -186,7 +224,11 @@ public class PedidoService {
 
         for (PedidoDetalle detalle : pedido.getDetalles()) {
             Producto producto = detalle.getProducto();
-            producto.setStock(producto.getStock() + detalle.getCantidad());
+            long stockRestituido = (long) producto.getStock() + detalle.getCantidad();
+            if (stockRestituido > Integer.MAX_VALUE) {
+                throw new ReglaNegocioException("STOCK_INVALIDO", "La reposición supera el límite de stock.");
+            }
+            producto.setStock((int) stockRestituido);
             productoRepository.save(producto);
         }
 

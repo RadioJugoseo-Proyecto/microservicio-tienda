@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import cl.radiojugoseo.tienda.exception.ReglaNegocioException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -71,13 +73,15 @@ class ProductoServiceTest {
     @Test
     void crear_guardaProductoActivoConDatosRecortados() {
         ProductoRequest request = new ProductoRequest();
+        request.setCodigo("  pol010  ");
+        request.setCategoria("Poleras");
         request.setNombre("  Gorro Jugoseo  ");
         request.setDescripcion("  Edición invierno  ");
         request.setPrecio(12990);
         request.setStock(15);
         request.setImagenUrl("  img/gorro.png  ");
 
-        when(productoRepository.save(any(Producto.class))).thenAnswer(inv -> {
+        when(productoRepository.saveAndFlush(any(Producto.class))).thenAnswer(inv -> {
             Producto p = inv.getArgument(0);
             p.setId(10L);
             return p;
@@ -86,10 +90,13 @@ class ProductoServiceTest {
         ProductoResponse creado = productoService.crear(request);
 
         ArgumentCaptor<Producto> captor = ArgumentCaptor.forClass(Producto.class);
-        verify(productoRepository).save(captor.capture());
+        verify(productoRepository).saveAndFlush(captor.capture());
 
         Producto guardado = captor.getValue();
         assertTrue(guardado.getActivo());
+        assertEquals("POL010", guardado.getCodigo());
+        assertEquals("Poleras", creado.getCategoria());
+        assertEquals("POL010", creado.getCodigo());
         assertEquals("Gorro Jugoseo", guardado.getNombre());
         assertEquals("Edición invierno", guardado.getDescripcion());
         assertEquals("img/gorro.png", guardado.getImagenUrl());
@@ -100,9 +107,11 @@ class ProductoServiceTest {
     void actualizar_cuandoExiste_modificaYGuardaProducto() {
         Producto existente = crearProducto(1L, "Polera Antigua", 15000, 5, true);
         when(productoRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(existente));
-        when(productoRepository.save(any(Producto.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(productoRepository.saveAndFlush(any(Producto.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ProductoRequest request = new ProductoRequest();
+        request.setCodigo("POL001");
+        request.setCategoria("Poleras");
         request.setNombre("Polera Renovada");
         request.setDescripcion("Nueva tela");
         request.setPrecio(18990);
@@ -136,10 +145,52 @@ class ProductoServiceTest {
         verify(productoRepository, never()).save(any());
     }
 
+    @Test
+    void crear_rechazaCodigoDuplicado() {
+        ProductoRequest request = new ProductoRequest();
+        request.setCodigo("pol001");
+        when(productoRepository.existsByCodigo("POL001")).thenReturn(true);
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> productoService.crear(request));
+        assertEquals("CODIGO_DUPLICADO", ex.getCodigo());
+        verify(productoRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void actualizar_rechazaCodigoDeOtroProducto() {
+        Producto existente = crearProducto(1L, "Polera", 10000, 5, true);
+        ProductoRequest request = new ProductoRequest();
+        request.setCodigo("TAZ001");
+        when(productoRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(existente));
+        when(productoRepository.existsByCodigoAndIdNot("TAZ001", 1L)).thenReturn(true);
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> productoService.actualizar(1L, request));
+        assertEquals("CODIGO_DUPLICADO", ex.getCodigo());
+        verify(productoRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void crear_traduceConflictoDeIntegridadAlGuardar() {
+        ProductoRequest request = new ProductoRequest();
+        request.setCodigo("POL001");
+        request.setCategoria("Poleras");
+        request.setNombre("Polera");
+        request.setPrecio(10000);
+        request.setStock(5);
+        request.setImagenUrl("img/polera.png");
+        when(productoRepository.saveAndFlush(any(Producto.class)))
+                .thenThrow(new DataIntegrityViolationException("conflicto"));
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> productoService.crear(request));
+        assertEquals("PRODUCTO_CONFLICTO", ex.getCodigo());
+    }
+
     private Producto crearProducto(
             Long id, String nombre, Integer precio, Integer stock, boolean activo) {
         Producto p = new Producto();
         p.setId(id);
+        p.setCodigo("POL" + id);
+        p.setCategoria("Poleras");
         p.setNombre(nombre);
         p.setDescripcion("Descripción de prueba");
         p.setPrecio(precio);

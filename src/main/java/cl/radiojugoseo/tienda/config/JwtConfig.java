@@ -49,11 +49,11 @@ public class JwtConfig {
                 JwtValidators.createDefaultWithIssuer("radiojugoseo-usuarios");
 
         OAuth2TokenValidator<Jwt> validarTipoAcceso = jwt -> {
-            if ("renovacion".equals(jwt.getClaimAsString("tipo"))) {
+            if (!"acceso".equals(jwt.getClaimAsString("tipo"))) {
                 return OAuth2TokenValidatorResult.failure(
                         new OAuth2Error(
                                 "invalid_token",
-                                "No se permite usar un token de renovación.",
+                                "Se requiere un token de acceso.",
                                 null));
             }
             return OAuth2TokenValidatorResult.success();
