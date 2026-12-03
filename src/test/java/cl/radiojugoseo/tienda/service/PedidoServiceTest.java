@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import cl.radiojugoseo.tienda.dto.PedidoResponse;
+import cl.radiojugoseo.tienda.dto.ConfirmarPedidoRequest;
 import cl.radiojugoseo.tienda.entity.Carrito;
 import cl.radiojugoseo.tienda.entity.CarritoItem;
 import cl.radiojugoseo.tienda.entity.EstadoPedido;
@@ -71,7 +73,7 @@ class PedidoServiceTest {
             return p;
         });
 
-        PedidoResponse response = pedidoService.confirmarDesdeCarrito(3L);
+        PedidoResponse response = pedidoService.confirmarDesdeCarrito(3L, resumen(1L, 2, 15000));
 
         assertEquals(50L, response.getId());
         assertEquals(EstadoPedido.PENDIENTE, response.getEstado());
@@ -90,7 +92,7 @@ class PedidoServiceTest {
         when(carritoRepository.findByUsuarioId(3L)).thenReturn(Optional.of(carritoVacio));
 
         ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
-                () -> pedidoService.confirmarDesdeCarrito(3L));
+                () -> pedidoService.confirmarDesdeCarrito(3L, resumen(2L, 3, 7000)));
 
         assertEquals("CARRITO_VACIO", ex.getCodigo());
     }
@@ -109,7 +111,7 @@ class PedidoServiceTest {
         when(carritoRepository.findByUsuarioId(3L)).thenReturn(Optional.of(carrito));
 
         ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
-                () -> pedidoService.confirmarDesdeCarrito(3L));
+                () -> pedidoService.confirmarDesdeCarrito(3L, resumen(2L, 3, 7000)));
 
         assertEquals("STOCK_INSUFICIENTE", ex.getCodigo());
     }
@@ -181,6 +183,29 @@ class PedidoServiceTest {
                 () -> pedidoService.cancelar(10L, 3L, true, "Tarde"));
 
         assertEquals("PEDIDO_NO_CANCELABLE", ex.getCodigo());
+    }
+
+    @Test
+    void confirmar_conPrecioDistinto_rechazaSinDescontarStock() {
+        Producto polera = crearProducto(1L, "Polera", 15000, 10, true);
+        Carrito carrito = new Carrito();
+        carrito.setUsuarioId(3L);
+        CarritoItem item = new CarritoItem();
+        item.setProducto(polera);
+        item.setCantidad(2);
+        carrito.getItems().add(item);
+        when(carritoRepository.findByUsuarioId(3L)).thenReturn(Optional.of(carrito));
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> pedidoService.confirmarDesdeCarrito(3L, resumen(1L, 2, 14000)));
+        assertEquals("RESUMEN_CAMBIADO", ex.getCodigo());
+        assertEquals(10, polera.getStock());
+        assertEquals(1, carrito.getItems().size());
+        org.mockito.Mockito.verifyNoInteractions(pedidoRepository, productoRepository);
+    }
+
+    private ConfirmarPedidoRequest resumen(Long id, int cantidad, int precio) {
+        return new ConfirmarPedidoRequest(List.of(new ConfirmarPedidoRequest.Linea(id, cantidad, precio)));
     }
 
     private Producto crearProducto(

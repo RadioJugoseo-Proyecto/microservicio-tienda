@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "productos")
@@ -14,6 +15,16 @@ public class Producto {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    @Column(nullable = false, unique = true, length = 30)
+    private String codigo;
+
+    @Column(nullable = false, length = 30)
+    private String categoria;
 
     @Column(nullable = false, length = 150)
     private String nombre;
@@ -43,6 +54,14 @@ public class Producto {
     public void setId(Long id) {
         this.id = id;
     }
+
+    public String getCodigo() { return codigo; }
+
+    public void setCodigo(String codigo) { this.codigo = codigo; }
+
+    public String getCategoria() { return categoria; }
+
+    public void setCategoria(String categoria) { this.categoria = categoria; }
 
     public String getNombre() {
         return nombre;

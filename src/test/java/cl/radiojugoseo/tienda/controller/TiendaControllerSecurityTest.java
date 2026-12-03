@@ -100,7 +100,7 @@ class TiendaControllerSecurityTest {
         mockMvc.perform(post("/api/v1/productos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                            {"nombre":"Polera","descripcion":"Negra","precio":19990,"stock":10,"imagenUrl":"img/polera.png"}
+                            {"codigo":"POL001","categoria":"Poleras","nombre":"Polera","descripcion":"Negra","precio":19990,"stock":10,"imagenUrl":"img/polera.png"}
                         """))
                 .andExpect(status().isUnauthorized());
     }
@@ -111,7 +111,7 @@ class TiendaControllerSecurityTest {
                         .with(jwtCliente())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                            {"nombre":"Polera","descripcion":"Negra","precio":19990,"stock":10,"imagenUrl":"img/polera.png"}
+                            {"codigo":"POL001","categoria":"Poleras","nombre":"Polera","descripcion":"Negra","precio":19990,"stock":10,"imagenUrl":"img/polera.png"}
                         """))
                 .andExpect(status().isForbidden());
     }
@@ -124,7 +124,7 @@ class TiendaControllerSecurityTest {
                         .with(jwtAdmin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                            {"nombre":"Polera","descripcion":"Negra","precio":19990,"stock":10,"imagenUrl":"img/polera.png"}
+                            {"codigo":"POL001","categoria":"Poleras","nombre":"Polera","descripcion":"Negra","precio":19990,"stock":10,"imagenUrl":"img/polera.png"}
                         """))
                 .andExpect(status().isCreated());
     }
@@ -132,7 +132,7 @@ class TiendaControllerSecurityTest {
     @Test
     void actualizarYEliminarProducto_soloAdministradorPuedeEjecutarlo() throws Exception {
         String payload = """
-            {"nombre":"Polera Editada","descripcion":"Negra","precio":21990,"stock":8,"imagenUrl":"img/polera.png"}
+            {"codigo":"POL001","categoria":"Poleras","nombre":"Polera Editada","descripcion":"Negra","precio":21990,"stock":8,"imagenUrl":"img/polera.png"}
         """;
 
         mockMvc.perform(put("/api/v1/productos/1")
@@ -188,10 +188,20 @@ class TiendaControllerSecurityTest {
     // --- PEDIDOS ---
 
     @Test
+    void confirmarPedido_sinResumenRetorna400() throws Exception {
+        mockMvc.perform(post("/api/v1/pedidos").with(jwtCliente()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void confirmarListarYCancelarPedido_conRolClienteRetornaExito() throws Exception {
-        when(pedidoService.confirmarDesdeCarrito(anyLong())).thenReturn(new PedidoResponse());
+        when(pedidoService.confirmarDesdeCarrito(anyLong(), any())).thenReturn(new PedidoResponse());
         mockMvc.perform(post("/api/v1/pedidos")
-                        .with(jwtCliente()))
+                        .with(jwtCliente())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"articulos":[{"productoId":1,"cantidad":2,"precioUnitario":1000}]}
+                        """))
                 .andExpect(status().isCreated());
 
         when(pedidoService.listarPropios(anyLong())).thenReturn(List.of());

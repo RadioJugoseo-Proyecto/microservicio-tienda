@@ -25,6 +25,8 @@ class ValidacionTiendaDtoTest {
     @Test
     void productoRequest_validoNoGeneraViolaciones() {
         ProductoRequest dto = new ProductoRequest();
+        dto.setCodigo(" pol001 ");
+        dto.setCategoria("Poleras");
         dto.setNombre("Polera Jugoseo Classic");
         dto.setDescripcion("Polera oficial 100% algodón");
         dto.setPrecio(19990);
@@ -45,6 +47,34 @@ class ValidacionTiendaDtoTest {
 
         Set<ConstraintViolation<ProductoRequest>> errores = validator.validate(dto);
         assertFalse(errores.isEmpty());
+    }
+
+    @Test
+    void productoRequest_rechazaCodigoCortoYCategoriaInvalida() {
+        ProductoRequest dto = new ProductoRequest();
+        dto.setCodigo("x");
+        dto.setCategoria("Otra");
+        dto.setNombre("Producto");
+        dto.setPrecio(1000);
+        dto.setStock(2);
+        dto.setImagenUrl("img/test.png");
+        var campos = validator.validate(dto).stream()
+                .map(e -> e.getPropertyPath().toString()).toList();
+        assertTrue(campos.contains("codigo"));
+        assertTrue(campos.contains("categoria"));
+    }
+
+    @Test
+    void productoRequest_rechazaCodigoYCategoriaAusentes() {
+        ProductoRequest dto = new ProductoRequest();
+        dto.setNombre("Producto");
+        dto.setPrecio(1000);
+        dto.setStock(2);
+        dto.setImagenUrl("img/test.png");
+        var campos = validator.validate(dto).stream()
+                .map(e -> e.getPropertyPath().toString()).toList();
+        assertTrue(campos.contains("codigo"));
+        assertTrue(campos.contains("categoria"));
     }
 
     @Test

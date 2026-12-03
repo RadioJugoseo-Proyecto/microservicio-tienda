@@ -20,6 +20,7 @@ import cl.radiojugoseo.tienda.config.JwtUtils;
 import cl.radiojugoseo.tienda.dto.CambiarEstadoPedidoRequest;
 import cl.radiojugoseo.tienda.dto.CancelarPedidoRequest;
 import cl.radiojugoseo.tienda.dto.PedidoResponse;
+import cl.radiojugoseo.tienda.dto.ConfirmarPedidoRequest;
 import cl.radiojugoseo.tienda.service.PedidoService;
 
 @RestController
@@ -34,9 +35,10 @@ public class PedidoController {
 
     @PostMapping
     public ResponseEntity<PedidoResponse> confirmar(
-            @AuthenticationPrincipal Jwt jwt) {
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ConfirmarPedidoRequest resumen) {
         PedidoResponse creado = pedidoService.confirmarDesdeCarrito(
-                JwtUtils.extraerUsuarioId(jwt));
+                JwtUtils.extraerUsuarioId(jwt), resumen);
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 

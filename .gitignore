@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Configuraciones locales y credenciales
+.env
+.env.*
+!.env.example
+/src/main/resources/application-local.properties

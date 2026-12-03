@@ -9,6 +9,10 @@ import cl.radiojugoseo.tienda.entity.Producto;
 
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
+    boolean existsByCodigo(String codigo);
+
+    boolean existsByCodigoAndIdNot(String codigo, Long id);
+
     List<Producto> findByActivoTrue();
 
     Optional<Producto> findByIdAndActivoTrue(Long id);

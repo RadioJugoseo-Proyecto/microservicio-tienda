@@ -12,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "carritos")
@@ -20,6 +21,17 @@ public class Carrito {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    @Column(name = "marca_cambio", nullable = false)
+    private long marcaCambio;
+
+    public void marcarCambio() {
+        marcaCambio++;
+    }
 
     @Column(name = "usuario_id", nullable = false, unique = true)
     private Long usuarioId;
